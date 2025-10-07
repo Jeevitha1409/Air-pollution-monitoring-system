@@ -1,0 +1,39 @@
+import time
+import Adafruit_DHT
+import spidev
+import requests
+
+# Set up sensors
+DHT_PIN = 17
+spi = spidev.SpiDev()
+spi.open(0, 0)
+
+# API endpoint
+api_url = "https://api.thingspeak.com/update"
+
+# Read sensor data
+def read_pm25():
+    spi.xfer([0x42, 0x4D])
+    bytes = spi.xfer([0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+    pm25 = (bytes[3] << 8) | bytes[4]
+    return pm25
+
+def read_dht11():
+    humidity, temperature = Adafruit_DHT.read(Adafruit_DHT.DHT11, DHT_PIN)
+    return temperature, humidity
+
+while True:
+    pm25 = read_pm25()
+    temperature, humidity = read_dht11()
+
+    # Send data to API
+    params = {
+        "api_key": "YOUR_API_KEY",
+        "field1": pm25,
+        "field2": temperature,
+        "field3": humidity
+    }
+    response = requests.get(api_url, params=params)
+
+    # Wait before next reading
+    time.sleep(60)
